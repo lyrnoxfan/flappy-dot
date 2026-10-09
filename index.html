@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>flappy-dot</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body { font-family: Georgia, "Times New Roman", "Songti SC", "SimSun", serif; background: #f4efe6; color: #1c1c1c; }
+  #game { position: fixed; inset: 0; display: block; touch-action: none; }
+
+  .overlay {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; cursor: pointer; user-select: none;
+  }
+  .overlay.hidden { display: none; }
+
+  #title-screen h1 { font-size: clamp(56px, 14vw, 120px); font-weight: 700; letter-spacing: -0.02em; }
+  #title-screen h1 .dot { color: #e23b2e; }
+  #title-screen p { margin-top: 18px; font-size: clamp(15px, 4vw, 20px); opacity: .75; }
+
+  #gameover-screen .card {
+    background: #fbf8f1; border: 1px solid rgba(0,0,0,.12); border-radius: 14px;
+    padding: 32px 40px; box-shadow: 0 12px 40px rgba(0,0,0,.10); cursor: default;
+    min-width: min(78vw, 320px);
+  }
+  #gameover-screen h2 { font-size: clamp(28px, 7vw, 40px); margin-bottom: 6px; }
+  #gameover-screen .sub { font-size: 14px; opacity: .6; margin-bottom: 20px; }
+  #gameover-screen .row { display: flex; justify-content: space-between; font-size: 18px; margin: 8px 0; }
+  #gameover-screen .row b { font-size: 26px; }
+  #gameover-screen .btns { margin-top: 22px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  #gameover-screen button {
+    font-family: inherit; font-size: 16px; padding: 10px 22px; border-radius: 999px;
+    border: 1px solid #1c1c1c; background: #1c1c1c; color: #f4efe6; cursor: pointer;
+  }
+  #gameover-screen button.ghost { background: transparent; color: #1c1c1c; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="title-screen" class="overlay">
+  <h1>flappy<span class="dot">.</span>dot</h1>
+  <p>点那个点 · tap the dot · or press space</p>
+</div>
+
+<div id="gameover-screen" class="overlay hidden">
+  <div class="card">
+    <h2>GAME OVER</h2>
+    <div class="sub">游戏结束</div>
+    <div class="row"><span>得分 SCORE</span><b id="final-score">0</b></div>
+    <div class="row"><span>最佳 BEST</span><b id="best-score">0</b></div>
+    <div class="btns">
+      <button id="btn-retry">再来一次 · space</button>
+      <button id="btn-home" class="ghost">首页</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   ★ 换皮区 ★ —— 想换鸟、换墙、换颜色、换文案，只改这一块。
+   ============================================================ */
+const SKIN = {
+  titleDotColor: "#e23b2e",   // 标题里那个红点的颜色
+  bg:      "#f4efe6",         // 背景（纸色）
+  ink:     "#1c1c1c",         // 文字墨色
+  birdColor: "#e23b2e",       // 鸟（默认是个红点）
+  eyeWhite: "#ffffff",
+  pupil:   "#1c1c1c",
+  wallColor: "#2e2e2e",       // 墙的颜色
+  trailColor: "rgba(226,59,46,.30)", // 拖尾粒子颜色
+  groundColor: "#d8d0bd",     // 地面条颜色
+
+  // 进阶换皮：把下面两项填成图片 URL（如 "bird.png"），就会用图片代替默认画法。
+  // 图片放仓库根目录即可。null = 用默认画法。
+  birdImg: null,
+  wallImg: null,
+};
+
+/** 画鸟：x, y 为中心，r 为半径。想换造型就重写这个函数。 */
+function drawBird(ctx, x, y, r, vy) {
+  if (birdImage) { ctx.drawImage(birdImage, x - r, y - r, r * 2, r * 2); return; }
+  ctx.save();
+  ctx.fillStyle = SKIN.birdColor;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  // 眼睛：往上看（起飞时）/ 往前看（下坠时）
+  const lookY = vy < 0 ? -r * 0.28 : r * 0.1;
+  ctx.fillStyle = SKIN.eyeWhite;
+  ctx.beginPath(); ctx.arc(x + r * 0.25, y - r * 0.15 + lookY * 0.4, r * 0.42, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = SKIN.pupil;
+  ctx.beginPath(); ctx.arc(x + r * 0.38, y - r * 0.2 + lookY * 0.5, r * 0.16, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+/** 画墙：单根柱子，x,y,w,h 为矩形。想换造型就重写这个函数。 */
+function drawWall(ctx, x, y, w, h) {
+  if (wallImage) { ctx.drawImage(wallImage, x, y, w, h); return; }
+  ctx.save();
+  ctx.fillStyle = SKIN.wallColor;
+  const r = Math.min(14, w / 2);
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fill();
+  ctx.restore();
+}
+/* ======================= 换皮区结束 ======================= */
+
+
+/* ---------- 基础设置 ---------- */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+let W = 0, H = 0, DPR = 1;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  canvas.style.width = W + "px"; canvas.style.height = H + "px";
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener("resize", resize);
+resize();
+
+/* ---------- 可选图片素材 ---------- */
+let birdImage = null, wallImage = null;
+function loadImg(url, cb) {
+  if (!url) return;
+  const img = new Image();
+  img.onload = () => cb(img);
+  img.src = url;
+}
+loadImg(SKIN.birdImg, img => birdImage = img);
+loadImg(SKIN.wallImg, img => wallImage = img);
+
+/* ---------- 游戏状态 ---------- */
+const GROUND_H = 64;
+const BIRD_R = 16;
+const GRAVITY = 0.45;
+const FLAP_V = -7.8;
+const MAX_FALL = 11;
+const SPEED = 2.7;
+const WALL_W = 74;
+
+let state = "title";   // title | playing | dead
+let birdY, birdV, walls, score, best, trail, frame;
+
+best = parseInt(localStorage.getItem("flappy-dot-best") || "0", 10);
+
+function gapSize() { return Math.max(150, H * 0.26); }
+function spacing()  { return Math.max(250, W * 0.62); }
+
+function reset() {
+  birdY = H * 0.42; birdV = 0;
+  walls = []; score = 0; trail = []; frame = 0;
+  spawnWall(W + 80);
+}
+
+function spawnWall(x) {
+  const gap = gapSize();
+  const margin = 90;
+  const gapY = margin + Math.random() * (H - GROUND_H - margin * 2 - gap);
+  walls.push({ x, gapY, gap, scored: false });
+}
+
+function flap() {
+  if (state === "title") { startGame(); return; }
+  if (state === "playing") { birdV = FLAP_V; }
+  else if (state === "dead") { /* 结算页按钮处理 */ }
+}
+
+function startGame() {
+  reset();
+  state = "playing";
+  document.getElementById("title-screen").classList.add("hidden");
+  document.getElementById("gameover-screen").classList.add("hidden");
+}
+
+function die() {
+  state = "dead";
+  if (score > best) { best = score; localStorage.setItem("flappy-dot-best", String(best)); }
+  document.getElementById("final-score").textContent = score;
+  document.getElementById("best-score").textContent = best;
+  setTimeout(() => document.getElementById("gameover-screen").classList.remove("hidden"), 350);
+}
+
+function circleHitWall(cx, cy, r, wx, wy, ww, wh) {
+  const nx = Math.max(wx, Math.min(cx, wx + ww));
+  const ny = Math.max(wy, Math.min(cy, wy + wh));
+  return (cx - nx) * (cx - nx) + (cy - ny) * (cy - ny) < r * r;
+}
+
+/* ---------- 主循环 ---------- */
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 16.667, 3); // 以 60fps 为基准的倍数
+  last = now;
+  frame++;
+
+  if (state === "playing") {
+    birdV = Math.min(birdV + GRAVITY * dt, MAX_FALL);
+    birdY += birdV * dt;
+    const birdX = W * 0.32;
+
+    // 拖尾
+    trail.push({ x: birdX, y: birdY });
+    if (trail.length > 22) trail.shift();
+
+    // 墙移动 / 生成 / 计分
+    const sp = spacing();
+    for (const w of walls) w.x -= SPEED * dt;
+    if (walls.length && walls[0].x < -WALL_W - 20) walls.shift();
+    if (!walls.length || walls[walls.length - 1].x < W - sp) spawnWall(W + 40);
+
+    for (const w of walls) {
+      if (!w.scored && w.x + WALL_W < birdX - BIRD_R) { w.scored = true; score++; }
+      const topH = w.gapY, botY = w.gapY + w.gap;
+      if (circleHitWall(birdX, birdY, BIRD_R - 2, w.x, -40, WALL_W, topH + 40) ||
+          circleHitWall(birdX, birdY, BIRD_R - 2, w.x, botY, WALL_W, H)) {
+        die(); break;
+      }
+    }
+
+    // 天花板 / 地面
+    if (birdY < BIRD_R) { birdY = BIRD_R; birdV = 0; }
+    if (birdY + BIRD_R >= H - GROUND_H) { birdY = H - GROUND_H - BIRD_R; die(); }
+  }
+
+  render();
+  requestAnimationFrame(loop);
+}
+
+/* ---------- 渲染 ---------- */
+function render() {
+  ctx.fillStyle = SKIN.bg;
+  ctx.fillRect(0, 0, W, H);
+  const birdX = W * 0.32;
+
+  // 拖尾
+  if (state === "playing" || state === "dead") {
+    for (let i = 0; i < trail.length; i++) {
+      const t = trail[i], a = (i / trail.length) * 0.5;
+      ctx.fillStyle = SKIN.trailColor;
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.arc(t.x - (trail.length - i) * 1.2, t.y, BIRD_R * (i / trail.length) * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // 墙
+  for (const w of walls) {
+    drawWall(ctx, w.x, -40, WALL_W, w.gapY + 40);          // 上半
+    drawWall(ctx, w.x, w.gapY + w.gap, WALL_W, H);          // 下半
+  }
+
+  // 地面
+  ctx.fillStyle = SKIN.groundColor;
+  ctx.fillRect(0, H - GROUND_H, W, GROUND_H);
+  ctx.fillStyle = SKIN.ink;
+  ctx.globalAlpha = 0.25;
+  ctx.fillRect(0, H - GROUND_H, W, 3);
+  ctx.globalAlpha = 1;
+
+  // 鸟
+  if (state !== "title") {
+    const tilt = Math.max(-0.4, Math.min(0.5, birdV * 0.06));
+    ctx.save();
+    ctx.translate(birdX, birdY); ctx.rotate(tilt); ctx.translate(-birdX, -birdY);
+    drawBird(ctx, birdX, birdY, BIRD_R, birdV);
+    ctx.restore();
+  }
+
+  // 分数
+  if (state === "playing" || state === "dead") {
+    ctx.fillStyle = SKIN.ink;
+    ctx.font = "700 " + Math.round(Math.min(W, H) * 0.11) + "px Georgia, serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText(String(score), W / 2, H * 0.08);
+  }
+}
+
+/* ---------- 输入 ---------- */
+function onPress(e) {
+  if (e && e.cancelable) e.preventDefault();
+  flap();
+}
+window.addEventListener("pointerdown", onPress);
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); onPress(); }
+});
+
+document.getElementById("title-screen").addEventListener("pointerdown", (e) => { e.stopPropagation(); onPress(); });
+document.getElementById("btn-retry").addEventListener("pointerdown", (e) => { e.stopPropagation(); startGame(); });
+document.getElementById("btn-home").addEventListener("pointerdown", (e) => {
+  e.stopPropagation();
+  state = "title";
+  document.getElementById("gameover-screen").classList.add("hidden");
+  document.getElementById("title-screen").classList.remove("hidden");
+});
+
+reset();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
