@@ -23,31 +23,40 @@
   .overlay {
     position: fixed; inset: 0; z-index: 10;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; padding: 24px; cursor: pointer; touch-action: manipulation;
+    text-align: center; padding: clamp(12px, 3vh, 24px); cursor: pointer; touch-action: manipulation;
   }
   .overlay.hidden { display: none; }
 
   .title-head {
-    width: clamp(120px, 38vw, 190px); aspect-ratio: 1; border-radius: 50%;
+    width: clamp(88px, min(30vh, 38vw), 190px); aspect-ratio: 1; border-radius: 50%;
     margin-bottom: 10px; position: relative; z-index: 1;
     box-shadow: 0 12px 32px rgba(242,102,158,.35);
     animation: bob 3s ease-in-out infinite;
   }
-  .chase { display: flex; align-items: center; gap: 30px; margin-bottom: 14px; position: relative; z-index: 1; }
+  .chase { display: flex; align-items: center; gap: clamp(12px, 4vw, 30px); margin-bottom: clamp(6px, 2vh, 14px); position: relative; z-index: 1; }
   .chase .title-head { margin-bottom: 0; }
   .title-phone {
-    width: clamp(64px, 19vw, 104px);
+    width: clamp(56px, min(19vw, 20vh), 104px);
     animation: bob 3s ease-in-out infinite; animation-delay: .4s;
     filter: drop-shadow(0 10px 20px rgba(111,159,224,.45));
   }
   @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 
   #title-screen h1 {
-    font-size: clamp(60px, 16vw, 128px); font-weight: 700; letter-spacing: .04em;
+    font-size: clamp(42px, min(16vw, 12vh), 128px); font-weight: 700; letter-spacing: .04em;
     text-shadow: 0 3px 0 rgba(242,102,158,.18), 0 10px 30px rgba(242,102,158,.25);
     position: relative; z-index: 1;
   }
-  #title-screen p { margin-top: 20px; font-size: clamp(16px, 4.5vw, 22px); opacity: .85; position: relative; z-index: 1; }
+  #title-screen p { margin-top: clamp(6px, 2vh, 20px); font-size: clamp(15px, 4.5vw, 22px); opacity: .85; position: relative; z-index: 1; }
+  #title-screen .hint { margin-top: 10px; font-size: clamp(13px, 3.5vw, 16px); opacity: .72; position: relative; z-index: 1; }
+  @media (max-height: 520px) {
+    #title-screen .chase { margin-bottom: 4px; }
+    #title-screen p { margin-top: 6px; }
+    #title-screen .hint { margin-top: 4px; }
+    #gameover-screen .card { padding: 18px 24px; }
+    #gameover-screen .sub { margin-bottom: 10px; }
+    #gameover-screen .btns { margin-top: 14px; }
+  }
 
   .floaties { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
   .floaties span {
@@ -68,6 +77,7 @@
   #gameover-screen .sub { font-size: 15px; opacity: .7; margin-bottom: 20px; }
   #gameover-screen .row { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; margin: 8px 0; }
   #gameover-screen .row b { font-size: 28px; color: var(--accent); }
+  #gameover-screen .recent { margin-top: 14px; font-size: 13px; line-height: 1.6; opacity: .72; overflow-wrap: anywhere; }
   #gameover-screen .btns { margin-top: 22px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
   #gameover-screen button {
     font-family: inherit; font-size: 17px; padding: 12px 26px; border-radius: 999px;
@@ -98,14 +108,16 @@
   </div>
   <h1>老雅快跳</h1>
   <p>老雅，冲冲冲，千万别落网了呀！嘻嘻</p>
+  <div class="hint">轻点屏幕开始 · 再点一下就跳起来</div>
 </div>
 
 <div id="gameover-screen" class="overlay hidden">
   <div class="card">
-    <h2>雅婷坠机了</h2>
-    <div class="sub">再来一次叭~</div>
+    <h2 id="gameover-title">雅婷坠机了</h2>
+    <div id="gameover-sub" class="sub">再来一次叭~</div>
     <div class="row"><span>逃脱次数</span><b id="final-score">0</b></div>
     <div class="row"><span>最佳 BEST</span><b id="best-score">0</b></div>
+    <div id="recent-scores" class="recent" aria-live="polite"></div>
     <div class="btns">
       <button id="btn-retry">就这啊？</button>
       <button id="btn-home" class="ghost">你也不行啊</button>
@@ -407,15 +419,29 @@ const HEAD_D = 84;      // 大头绘制直径
 const GRAVITY = 0.45;
 const FLAP_V = -7.8;
 const MAX_FALL = 11;
-const SPEED = 2.7;
+const BASE_SPEED = 2.7;
+const MAX_SPEED = 4.2;
+function currentSpeed() { return Math.min(MAX_SPEED, BASE_SPEED + Math.floor(score / 5) * 0.16); }
 const WALL_W = 74;
 
 let state = "title";   // title | playing | dead
 let birdY, birdV, walls, score, best, trail, frame;
 
 best = parseInt(localStorage.getItem("flappy-dot-best") || "0", 10);
+let recent = [];
+try {
+  const savedHistory = JSON.parse(localStorage.getItem("flappy-dot-history") || "[]");
+  if (Array.isArray(savedHistory)) recent = savedHistory.filter(Number.isFinite).slice(0, 5);
+} catch (e) { recent = []; }
 
-function gapSize() { return Math.max(170, H * 0.28); } // 大头需要稍宽的缝
+function wallMetrics() {
+  const playableHeight = Math.max(70, H - GROUND_H);
+  const margin = Math.min(100, Math.max(28, playableHeight * 0.16));
+  const maxGap = Math.max(70, playableHeight - margin * 2 - 8);
+  const gap = Math.min(Math.max(170, H * 0.28), maxGap);
+  return { gap, margin };
+}
+function gapSize() { return wallMetrics().gap; } // 短屏幕自动缩小缺口
 function spacing()  { return Math.max(250, W * 0.62); }
 
 function reset() {
@@ -425,9 +451,10 @@ function reset() {
 }
 
 function spawnWall(x) {
-  const gap = gapSize();
-  const margin = 100;
-  const gapY = margin + Math.random() * (H - GROUND_H - margin * 2 - gap);
+  const { gap, margin } = wallMetrics();
+  const minY = margin;
+  const maxY = Math.max(minY, H - GROUND_H - margin - gap);
+  const gapY = minY + Math.random() * (maxY - minY);
   walls.push({ x, gapY, gap, scored: false });
 }
 
@@ -449,10 +476,32 @@ function startGame() {
 }
 
 function die() {
+  if (state !== "playing") return;
   state = "dead";
-  if (score > best) { best = score; localStorage.setItem("flappy-dot-best", String(best)); }
+  const isNewBest = score > best;
+  if (isNewBest) {
+    best = score;
+    try { localStorage.setItem("flappy-dot-best", String(best)); } catch (e) {}
+  }
+  recent = [score, ...recent].slice(0, 5);
+  try { localStorage.setItem("flappy-dot-history", JSON.stringify(recent)); } catch (e) {}
+
+  document.getElementById("gameover-title").textContent = isNewBest && score > 0 ? "新纪录！" : "雅婷坠机了";
+  const sub = isNewBest && score > 0
+    ? "新纪录！你怎么越来越熟练了？！"
+    : score === 0
+      ? "这就不行啦？😂"
+      : score <= 5
+        ? "雅婷：我只是热热身"
+        : score >= 10
+          ? "居然让你逃了这么久！"
+          : "差一点就能逃掉了，再来！";
+  document.getElementById("gameover-sub").textContent = sub;
   document.getElementById("final-score").textContent = score;
   document.getElementById("best-score").textContent = best;
+  document.getElementById("recent-scores").textContent = recent.length
+    ? "最近 " + recent.length + " 局：" + recent.join(" · ")
+    : "";
   setTimeout(() => document.getElementById("gameover-screen").classList.remove("hidden"), 350);
 }
 
@@ -480,7 +529,8 @@ function loop(now) {
     if (trail.length > 22) trail.shift();
 
     const sp = spacing();
-    for (const w of walls) w.x -= SPEED * dt;
+    const speed = currentSpeed();
+    for (const w of walls) w.x -= speed * dt;
     if (walls.length && walls[0].x < -WALL_W - 20) walls.shift();
     if (!walls.length || walls[walls.length - 1].x < W - sp) spawnWall(W + 40);
 
@@ -508,6 +558,17 @@ function render() {
   g.addColorStop(1, SKIN.bg2);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
+
+  // 每 10 分轻微改变天空色调，只改变氛围，不遮挡游戏内容。
+  const stage = Math.floor(score / 10);
+  if (stage > 0) {
+    const tints = ["rgba(255, 178, 213, .16)", "rgba(157, 190, 255, .16)", "rgba(255, 218, 164, .16)"];
+    const glow = ctx.createRadialGradient(W * 0.82, H * 0.18, 0, W * 0.82, H * 0.18, Math.max(W, H) * 0.85);
+    glow.addColorStop(0, tints[(stage - 1) % tints.length]);
+    glow.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+  }
 
   for (const c of clouds) drawCloud(c); // 云（最底层）
   drawDecoPhone(); // 右侧装饰手机：墙后面，纯摆设
