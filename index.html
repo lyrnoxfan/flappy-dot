@@ -126,7 +126,7 @@
     width: min(92vw, 380px); max-height: calc(100vh - 36px); overflow-y: auto;
     background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 28px;
     padding: clamp(22px, 5vh, 34px) clamp(18px, 6vw, 32px);
-    box-shadow: 0 20px 55px rgba(102,107,162,.18), inset 0 1px 0 rgba(255,255,255,.72);
+    box-shadow: 0 20px 55px rgba(102,107,162,.18), inset 0 1px 0 rgba(255,255,255,.22);
     cursor: default; position: relative;
   }
   #gameover-screen .card-kicker {
@@ -144,7 +144,7 @@
   #gameover-screen .stat {
     display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 14px 15px;
     border-radius: 18px; border: 1px solid var(--card-border);
-    background: linear-gradient(145deg, rgba(255,255,255,.65), rgba(246,220,239,.24));
+    background: linear-gradient(145deg, rgba(242,102,158,.075), rgba(111,159,224,.055));
     text-align: left; min-width: 0;
   }
   #gameover-screen .stat span { font-size: 12px; opacity: .68; font-weight: 650; }
@@ -515,7 +515,7 @@ function currentSpeed() { return Math.min(MAX_SPEED, BASE_SPEED + Math.floor(sco
 const WALL_W = 74;
 
 let state = "title";   // title | playing | dead
-let birdY, birdV, walls, score, best, trail, frame;
+let birdY, birdV, walls, score, trail, frame;
 
 let best = 0;
 let recent = [];
