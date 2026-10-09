@@ -107,8 +107,8 @@
     <div class="row"><span>逃脱次数</span><b id="final-score">0</b></div>
     <div class="row"><span>最佳 BEST</span><b id="best-score">0</b></div>
     <div class="btns">
-      <button id="btn-retry">再来一次 · space</button>
-      <button id="btn-home" class="ghost">首页</button>
+      <button id="btn-retry">就这啊？</button>
+      <button id="btn-home" class="ghost">你也不行啊</button>
     </div>
   </div>
 </div>
@@ -570,10 +570,6 @@ window.addEventListener("keydown", (e) => {
 
 document.getElementById("title-screen").addEventListener("pointerdown", (e) => { e.stopPropagation(); onPress(); });
 document.getElementById("btn-retry").addEventListener("pointerdown", (e) => { e.stopPropagation(); startGame(); });
-// 触屏设备上去掉 "· space" 提示（手机没有键盘，点任意处就能重开）
-if ("ontouchstart" in window || navigator.maxTouchPoints > 0) {
-  document.getElementById("btn-retry").textContent = "再来一次";
-}
 document.getElementById("btn-home").addEventListener("pointerdown", (e) => {
   e.stopPropagation();
   state = "title";
