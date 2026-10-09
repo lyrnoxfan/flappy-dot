@@ -33,7 +33,7 @@
     box-shadow: 0 12px 32px rgba(242,102,158,.35);
     animation: bob 3s ease-in-out infinite;
   }
-  .chase { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; position: relative; z-index: 1; }
+  .chase { display: flex; align-items: center; gap: 30px; margin-bottom: 14px; position: relative; z-index: 1; }
   .chase .title-head { margin-bottom: 0; }
   .title-phone {
     width: clamp(64px, 19vw, 104px);
@@ -172,10 +172,10 @@ const ASSETS = {
   flap: "assets/flap.mp3?v=2",            // 跳跃音效：哒哒哒
 };
 
-/* 手机相对大头的偏移与碰撞半径 */
-const PHONE_DX = 64;   // 手机在前面飞的水平距离
+/* 手机相对大头的偏移与碰撞半径：手机在前面逃，大头在后面追 */
+const PHONE_DX = 112;  // 手机逃在前面的水平距离
 const PHONE_R = 20;    // 手机碰撞半径
-const phoneBob = () => Math.sin(frame * 0.18) * 5; // 手机上下浮动，显得会动
+const phoneBob = () => Math.sin(frame * 0.28) * 7; // 手机慌张乱窜
 
 /** 画主角：手机在前面飞，大头在后面追；没加载出来时回退为色块 */
 function drawChaser(ctx, x, y, r, vy) {
@@ -187,13 +187,27 @@ function drawChaser(ctx, x, y, r, vy) {
     ctx.fillStyle = "#ff7fae";
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   }
-  // 手机（被追的，会上下浮动）
+  // 手机（在前面逃：慌张乱窜 + 往前倾 + 拖速度线）
   const px = x + PHONE_DX, py = y + phoneBob();
+  ctx.save();
+  ctx.strokeStyle = SKIN.accent;
+  ctx.globalAlpha = 0.45;
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 3; i++) {
+    const ly = py - 18 + i * 18 + Math.sin(frame * 0.5 + i * 2) * 3;
+    const lx = px - 46 - (i % 2) * 10;
+    ctx.beginPath();
+    ctx.moveTo(lx - 22, ly);
+    ctx.lineTo(lx, ly);
+    ctx.stroke();
+  }
+  ctx.restore();
   if (phoneImage) {
     const pw = 58, ph = pw * phoneImage.naturalHeight / phoneImage.naturalWidth;
     ctx.save();
     ctx.translate(px, py);
-    ctx.rotate(-0.08 + Math.sin(frame * 0.18) * 0.04);
+    ctx.rotate(-0.22 + Math.sin(frame * 0.28) * 0.06); // 身体前倾，拼命逃
     ctx.drawImage(phoneImage, -pw / 2, -ph / 2, pw, ph);
     ctx.restore();
   } else {
