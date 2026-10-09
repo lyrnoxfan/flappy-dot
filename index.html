@@ -158,6 +158,7 @@ const ASSETS = {
   handTop: "assets/hand-top.png?v=2",     // 上墙：往下抓的手
   handBottom: "assets/hand-bottom.png?v=2", // 下墙：往上抓的手
   grass: "assets/grass.png?v=2",          // 地面：草地
+  flap: "assets/flap.mp3?v=1",            // 跳跃音效：哒哒哒
 };
 
 /** 画主角：大头图片；没加载出来时回退为粉色圆点 */
@@ -253,6 +254,21 @@ loadImg(ASSETS.handTop, img => handTopImage = img);
 loadImg(ASSETS.handBottom, img => handBottomImage = img);
 loadImg(ASSETS.grass, img => grassImage = img);
 
+/* ---------- 跳跃音效 ---------- */
+let flapSound = null;
+try {
+  flapSound = new Audio(ASSETS.flap);
+  flapSound.preload = "auto";
+} catch (e) { /* 不支持音频就静默 */ }
+function playFlap() {
+  if (!flapSound) return;
+  try {
+    flapSound.currentTime = 0; // 连点时从头播，跟手
+    const p = flapSound.play();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
+
 /* ---------- 游戏状态 ---------- */
 const GROUND_H = 64;
 const BIRD_R = 24;      // 碰撞半径（比视觉大头小一点，手感更宽容）
@@ -285,12 +301,13 @@ function spawnWall(x) {
 }
 
 function flap() {
-  if (state === "title") { startGame(); return; }
-  if (state === "playing") { birdV = FLAP_V; return; }
+  if (state === "title") { startGame(); }
+  else if (state === "playing") { birdV = FLAP_V; }
   // 结算卡已弹出时，空格/点击任意处也能重开（与按钮文案一致）
-  if (state === "dead" && !document.getElementById("gameover-screen").classList.contains("hidden")) {
+  else if (state === "dead" && !document.getElementById("gameover-screen").classList.contains("hidden")) {
     startGame();
-  }
+  } else { return; }
+  if (state === "playing") playFlap();
 }
 
 function startGame() {
