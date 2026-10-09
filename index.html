@@ -3,27 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#eaf3fd" id="meta-theme">
 <title>flappy-dot</title>
 <style>
+  :root {
+    --bg: #eaf3fd; --ink: #1f3b63; --accent: #2f80ed;
+    --ground: #c9dcf2; --card-bg: #f7fbff; --card-border: rgba(31,59,99,.14);
+    --btn-bg: #2f80ed; --btn-text: #ffffff;
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
-  body { font-family: Georgia, "Times New Roman", "Songti SC", "SimSun", serif; background: #f4efe6; color: #1c1c1c; }
+  body {
+    font-family: Georgia, "Times New Roman", "Songti SC", "SimSun", serif;
+    background: var(--bg); color: var(--ink);
+    -webkit-touch-callout: none; user-select: none; -webkit-user-select: none;
+  }
   #game { position: fixed; inset: 0; display: block; touch-action: none; }
 
   .overlay {
     position: fixed; inset: 0; z-index: 10;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; padding: 24px; cursor: pointer; user-select: none;
+    text-align: center; padding: 24px; cursor: pointer; touch-action: manipulation;
   }
   .overlay.hidden { display: none; }
 
   #title-screen h1 { font-size: clamp(56px, 14vw, 120px); font-weight: 700; letter-spacing: -0.02em; }
-  #title-screen h1 .dot { color: #e23b2e; }
+  #title-screen h1 .dot { color: var(--accent); }
   #title-screen p { margin-top: 18px; font-size: clamp(15px, 4vw, 20px); opacity: .75; }
 
   #gameover-screen .card {
-    background: #fbf8f1; border: 1px solid rgba(0,0,0,.12); border-radius: 14px;
-    padding: 32px 40px; box-shadow: 0 12px 40px rgba(0,0,0,.10); cursor: default;
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 16px;
+    padding: 32px 40px; box-shadow: 0 12px 40px rgba(31,59,99,.12); cursor: default;
     min-width: min(78vw, 320px);
   }
   #gameover-screen h2 { font-size: clamp(28px, 7vw, 40px); margin-bottom: 6px; }
@@ -32,13 +42,14 @@
   #gameover-screen .row b { font-size: 26px; }
   #gameover-screen .btns { margin-top: 22px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
   #gameover-screen button {
-    font-family: inherit; font-size: 16px; padding: 10px 22px; border-radius: 999px;
-    border: 1px solid #1c1c1c; background: #1c1c1c; color: #f4efe6; cursor: pointer;
+    font-family: inherit; font-size: 17px; padding: 12px 26px; border-radius: 999px;
+    border: 1px solid var(--btn-bg); background: var(--btn-bg); color: var(--btn-text); cursor: pointer;
+    touch-action: manipulation;
   }
-  #gameover-screen button.ghost { background: transparent; color: #1c1c1c; }
+  #gameover-screen button.ghost { background: transparent; color: var(--ink); border-color: var(--ink); }
 </style>
 </head>
-<body>
+<body oncontextmenu="return false">
 <canvas id="game"></canvas>
 
 <div id="title-screen" class="overlay">
@@ -63,23 +74,65 @@
 "use strict";
 /* ============================================================
    ★ 换皮区 ★ —— 想换鸟、换墙、换颜色、换文案，只改这一块。
+   白天 / 黑夜两套主题，跟随手机系统深浅色自动切换。
    ============================================================ */
-const SKIN = {
-  titleDotColor: "#e23b2e",   // 标题里那个红点的颜色
-  bg:      "#f4efe6",         // 背景（纸色）
-  ink:     "#1c1c1c",         // 文字墨色
-  birdColor: "#e23b2e",       // 鸟（默认是个红点）
-  eyeWhite: "#ffffff",
-  pupil:   "#1c1c1c",
-  wallColor: "#2e2e2e",       // 墙的颜色
-  trailColor: "rgba(226,59,46,.30)", // 拖尾粒子颜色
-  groundColor: "#d8d0bd",     // 地面条颜色
-
-  // 进阶换皮：把下面两项填成图片 URL（如 "bird.png"），就会用图片代替默认画法。
-  // 图片放仓库根目录即可。null = 用默认画法。
-  birdImg: null,
-  wallImg: null,
+const THEMES = {
+  day: {   // 白天：蓝色为主
+    bg: "#eaf3fd",        // 背景（浅蓝）
+    ink: "#1f3b63",       // 文字（深蓝墨色）
+    accent: "#2f80ed",    // 标题点 / 按钮（亮蓝）
+    birdColor: "#2f80ed", // 鸟
+    eyeWhite: "#ffffff",
+    pupil: "#1f3b63",
+    wallColor: "#3b5f8f", // 墙（雾蓝）
+    trailColor: "rgba(47,128,237,.28)",
+    groundColor: "#c9dcf2",
+    cardBg: "#f7fbff",
+    cardBorder: "rgba(31,59,99,.14)",
+    btnBg: "#2f80ed",
+    btnText: "#ffffff",
+  },
+  night: { // 黑夜：深蓝
+    bg: "#0d1828",
+    ink: "#d7e6fa",
+    accent: "#5b9dff",
+    birdColor: "#5b9dff",
+    eyeWhite: "#ffffff",
+    pupil: "#0d1828",
+    wallColor: "#46648f",
+    trailColor: "rgba(91,157,255,.35)",
+    groundColor: "#16273f",
+    cardBg: "#132239",
+    cardBorder: "rgba(215,230,250,.14)",
+    btnBg: "#5b9dff",
+    btnText: "#0d1828",
+  },
 };
+
+// 当前主题（默认白天，applyTheme 会按手机设置覆盖）
+let SKIN = THEMES.day;
+
+/** 跟随手机深浅色切换主题 */
+function applyTheme() {
+  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  SKIN = dark ? THEMES.night : THEMES.day;
+  const root = document.documentElement.style;
+  root.setProperty("--bg", SKIN.bg);
+  root.setProperty("--ink", SKIN.ink);
+  root.setProperty("--accent", SKIN.accent);
+  root.setProperty("--ground", SKIN.groundColor);
+  root.setProperty("--card-bg", SKIN.cardBg);
+  root.setProperty("--card-border", SKIN.cardBorder);
+  root.setProperty("--btn-bg", SKIN.btnBg);
+  root.setProperty("--btn-text", SKIN.btnText);
+  document.getElementById("meta-theme").setAttribute("content", SKIN.bg);
+}
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+applyTheme();
+
+/* ---------- 进阶换皮：图片素材 ---------- */
+// 把下面填成图片 URL（如 "bird.png"，放仓库根目录），就会用图片代替默认画法。null = 默认画法。
+const ASSETS = { birdImg: null, wallImg: null };
 
 /** 画鸟：x, y 为中心，r 为半径。想换造型就重写这个函数。 */
 function drawBird(ctx, x, y, r, vy) {
@@ -87,7 +140,6 @@ function drawBird(ctx, x, y, r, vy) {
   ctx.save();
   ctx.fillStyle = SKIN.birdColor;
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-  // 眼睛：往上看（起飞时）/ 往前看（下坠时）
   const lookY = vy < 0 ? -r * 0.28 : r * 0.1;
   ctx.fillStyle = SKIN.eyeWhite;
   ctx.beginPath(); ctx.arc(x + r * 0.25, y - r * 0.15 + lookY * 0.4, r * 0.42, 0, Math.PI * 2); ctx.fill();
@@ -123,6 +175,7 @@ function resize() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 window.addEventListener("resize", resize);
+window.addEventListener("orientationchange", () => setTimeout(resize, 100));
 resize();
 
 /* ---------- 可选图片素材 ---------- */
@@ -133,8 +186,8 @@ function loadImg(url, cb) {
   img.onload = () => cb(img);
   img.src = url;
 }
-loadImg(SKIN.birdImg, img => birdImage = img);
-loadImg(SKIN.wallImg, img => wallImage = img);
+loadImg(ASSETS.birdImg, img => birdImage = img);
+loadImg(ASSETS.wallImg, img => wallImage = img);
 
 /* ---------- 游戏状态 ---------- */
 const GROUND_H = 64;
@@ -169,7 +222,6 @@ function spawnWall(x) {
 function flap() {
   if (state === "title") { startGame(); return; }
   if (state === "playing") { birdV = FLAP_V; }
-  else if (state === "dead") { /* 结算页按钮处理 */ }
 }
 
 function startGame() {
@@ -205,11 +257,9 @@ function loop(now) {
     birdY += birdV * dt;
     const birdX = W * 0.32;
 
-    // 拖尾
     trail.push({ x: birdX, y: birdY });
     if (trail.length > 22) trail.shift();
 
-    // 墙移动 / 生成 / 计分
     const sp = spacing();
     for (const w of walls) w.x -= SPEED * dt;
     if (walls.length && walls[0].x < -WALL_W - 20) walls.shift();
@@ -224,7 +274,6 @@ function loop(now) {
       }
     }
 
-    // 天花板 / 地面
     if (birdY < BIRD_R) { birdY = BIRD_R; birdV = 0; }
     if (birdY + BIRD_R >= H - GROUND_H) { birdY = H - GROUND_H - BIRD_R; die(); }
   }
@@ -239,7 +288,6 @@ function render() {
   ctx.fillRect(0, 0, W, H);
   const birdX = W * 0.32;
 
-  // 拖尾
   if (state === "playing" || state === "dead") {
     for (let i = 0; i < trail.length; i++) {
       const t = trail[i], a = (i / trail.length) * 0.5;
@@ -252,13 +300,11 @@ function render() {
     ctx.globalAlpha = 1;
   }
 
-  // 墙
   for (const w of walls) {
-    drawWall(ctx, w.x, -40, WALL_W, w.gapY + 40);          // 上半
-    drawWall(ctx, w.x, w.gapY + w.gap, WALL_W, H);          // 下半
+    drawWall(ctx, w.x, -40, WALL_W, w.gapY + 40);
+    drawWall(ctx, w.x, w.gapY + w.gap, WALL_W, H);
   }
 
-  // 地面
   ctx.fillStyle = SKIN.groundColor;
   ctx.fillRect(0, H - GROUND_H, W, GROUND_H);
   ctx.fillStyle = SKIN.ink;
@@ -266,7 +312,6 @@ function render() {
   ctx.fillRect(0, H - GROUND_H, W, 3);
   ctx.globalAlpha = 1;
 
-  // 鸟
   if (state !== "title") {
     const tilt = Math.max(-0.4, Math.min(0.5, birdV * 0.06));
     ctx.save();
@@ -275,7 +320,6 @@ function render() {
     ctx.restore();
   }
 
-  // 分数
   if (state === "playing" || state === "dead") {
     ctx.fillStyle = SKIN.ink;
     ctx.font = "700 " + Math.round(Math.min(W, H) * 0.11) + "px Georgia, serif";
