@@ -229,6 +229,7 @@ function drawHandWall(w, isTop) {
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 let W = 0, H = 0, DPR = 1;
+let clouds = [], petals = []; // 背景装饰：云、花瓣
 
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -236,6 +237,7 @@ function resize() {
   canvas.width = W * DPR; canvas.height = H * DPR;
   canvas.style.width = W + "px"; canvas.style.height = H + "px";
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  initDecor();
 }
 window.addEventListener("resize", resize);
 window.addEventListener("orientationchange", () => setTimeout(resize, 100));
@@ -267,6 +269,88 @@ function playFlap() {
     const p = flapSound.play();
     if (p && p.catch) p.catch(() => {});
   } catch (e) {}
+}
+
+/* ---------- 背景装饰：云 + 樱花花瓣（纯 canvas 绘制） ---------- */
+const isNight = () => SKIN === THEMES.night;
+
+function initDecor() {
+  clouds = [];
+  const n = Math.max(4, Math.floor(W / 220));
+  for (let i = 0; i < n; i++) {
+    clouds.push({
+      x: Math.random() * (W + 320) - 160,
+      y: Math.random() * H * 0.55,
+      s: 0.6 + Math.random() * 0.9,
+      v: 0.15 + Math.random() * 0.3,   // 比墙慢得多，视差感
+      a: 0.35 + Math.random() * 0.3,
+    });
+  }
+  petals = [];
+  const pn = Math.max(14, Math.floor(W / 26));
+  for (let i = 0; i < pn; i++) petals.push(newPetal(true));
+}
+function newPetal(anyY) {
+  return {
+    x: Math.random() * W,
+    y: anyY ? Math.random() * H : -20,
+    s: 5 + Math.random() * 7,
+    vy: 0.5 + Math.random() * 0.9,
+    ph: Math.random() * Math.PI * 2,
+    rot: Math.random() * Math.PI * 2,
+    vr: (Math.random() - 0.5) * 0.05,
+    a: 0.3 + Math.random() * 0.35,
+  };
+}
+function updateDecor(dt) {
+  for (const c of clouds) {
+    c.x -= c.v * dt;
+    if (c.x < -170 * c.s) { c.x = W + 170 * c.s; c.y = Math.random() * H * 0.55; }
+  }
+  for (let i = 0; i < petals.length; i++) {
+    const p = petals[i];
+    p.ph += 0.02 * dt;
+    p.y += p.vy * dt;
+    p.x += Math.cos(p.ph) * 0.6 * dt; // 左右摇摆飘落
+    p.rot += p.vr * dt;
+    if (p.y > H + 20) petals[i] = newPetal(false);
+  }
+}
+function drawCloud(c) {
+  const night = isNight();
+  ctx.save();
+  ctx.globalAlpha = c.a * (night ? 0.45 : 1);
+  ctx.fillStyle = night ? "#8fa3cc" : "#ffffff";
+  const s = c.s, x = c.x, y = c.y;
+  ctx.beginPath();
+  ctx.arc(x, y, 34 * s, 0, 7);
+  ctx.arc(x + 30 * s, y - 12 * s, 26 * s, 0, 7);
+  ctx.arc(x + 62 * s, y, 30 * s, 0, 7);
+  ctx.arc(x + 30 * s, y + 10 * s, 30 * s, 0, 7);
+  ctx.fill();
+  // 粉色底边，萌感
+  ctx.globalAlpha = c.a * (night ? 0.25 : 0.45);
+  ctx.fillStyle = night ? "#ff8fb3" : "#ffc9de";
+  ctx.beginPath();
+  ctx.ellipse(x + 30 * s, y + 16 * s, 44 * s, 12 * s, 0, 0, 7);
+  ctx.fill();
+  ctx.restore();
+}
+function drawPetal(p) {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.rot);
+  ctx.globalAlpha = p.a;
+  ctx.fillStyle = isNight() ? "#e8a4c0" : "#ffb7d5";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, p.s, p.s * 0.62, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = p.a * 0.5;
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, p.s * 0.45, p.s * 0.28, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 /* ---------- 游戏状态 ---------- */
@@ -337,6 +421,7 @@ function loop(now) {
   const dt = Math.min((now - last) / 16.667, 3);
   last = now;
   frame++;
+  updateDecor(dt);
 
   if (state === "playing") {
     birdV = Math.min(birdV + GRAVITY * dt, MAX_FALL);
@@ -376,6 +461,8 @@ function render() {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 
+  for (const c of clouds) drawCloud(c); // 云（最底层）
+
   const birdX = W * 0.32;
 
   if (state === "playing" || state === "dead") {
@@ -411,6 +498,8 @@ function render() {
     drawBird(ctx, birdX, birdY, BIRD_R, birdV);
     ctx.restore();
   }
+
+  for (const p of petals) drawPetal(p); // 花瓣（前景，分数之前）
 
   if (state === "playing" || state === "dead") {
     ctx.fillStyle = SKIN.ink;
