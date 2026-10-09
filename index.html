@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#eaf3fd" id="meta-theme">
-<title>flappy-dot</title>
+<meta name="theme-color" content="#e9f4ff" id="meta-theme">
+<title>老雅快跳</title>
 <style>
   :root {
-    --bg: #eaf3fd; --ink: #1f3b63; --accent: #2f80ed;
-    --ground: #c9dcf2; --card-bg: #f7fbff; --card-border: rgba(31,59,99,.14);
-    --btn-bg: #2f80ed; --btn-text: #ffffff;
+    --bg: #e9f4ff; --bg2: #fdeef6; --ink: #4a3b6b; --accent: #f2669e;
+    --ground: #f6d9e8; --card-bg: #fff9fc; --card-border: rgba(242,102,158,.20);
+    --btn-bg: #f2669e; --btn-text: #ffffff;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; }
@@ -27,41 +27,64 @@
   }
   .overlay.hidden { display: none; }
 
-  #title-screen h1 { font-size: clamp(56px, 14vw, 120px); font-weight: 700; letter-spacing: -0.02em; }
-  #title-screen h1 .dot { color: var(--accent); }
-  #title-screen p { margin-top: 18px; font-size: clamp(15px, 4vw, 20px); opacity: .75; }
+  #title-screen h1 {
+    font-size: clamp(60px, 16vw, 128px); font-weight: 700; letter-spacing: .04em;
+    text-shadow: 0 3px 0 rgba(242,102,158,.18), 0 10px 30px rgba(242,102,158,.25);
+  }
+  #title-screen p { margin-top: 20px; font-size: clamp(16px, 4.5vw, 22px); opacity: .85; }
+
+  .floaties { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .floaties span {
+    position: absolute; color: var(--accent); opacity: .35;
+    animation: floaty 7s ease-in-out infinite;
+  }
+  @keyframes floaty {
+    0%, 100% { transform: translateY(0) rotate(-8deg); }
+    50% { transform: translateY(-26px) rotate(8deg); }
+  }
 
   #gameover-screen .card {
-    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 16px;
-    padding: 32px 40px; box-shadow: 0 12px 40px rgba(31,59,99,.12); cursor: default;
-    min-width: min(78vw, 320px);
+    background: var(--card-bg); border: 2px solid var(--card-border); border-radius: 20px;
+    padding: 32px 40px; box-shadow: 0 14px 44px rgba(242,102,158,.18); cursor: default;
+    min-width: min(80vw, 330px);
   }
-  #gameover-screen h2 { font-size: clamp(28px, 7vw, 40px); margin-bottom: 6px; }
-  #gameover-screen .sub { font-size: 14px; opacity: .6; margin-bottom: 20px; }
-  #gameover-screen .row { display: flex; justify-content: space-between; font-size: 18px; margin: 8px 0; }
-  #gameover-screen .row b { font-size: 26px; }
+  #gameover-screen h2 { font-size: clamp(30px, 8vw, 44px); margin-bottom: 6px; color: var(--accent); }
+  #gameover-screen .sub { font-size: 15px; opacity: .7; margin-bottom: 20px; }
+  #gameover-screen .row { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; margin: 8px 0; }
+  #gameover-screen .row b { font-size: 28px; color: var(--accent); }
   #gameover-screen .btns { margin-top: 22px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
   #gameover-screen button {
     font-family: inherit; font-size: 17px; padding: 12px 26px; border-radius: 999px;
-    border: 1px solid var(--btn-bg); background: var(--btn-bg); color: var(--btn-text); cursor: pointer;
-    touch-action: manipulation;
+    border: none; background: var(--btn-bg); color: var(--btn-text); cursor: pointer;
+    touch-action: manipulation; box-shadow: 0 6px 18px rgba(242,102,158,.35);
   }
-  #gameover-screen button.ghost { background: transparent; color: var(--ink); border-color: var(--ink); }
+  #gameover-screen button.ghost {
+    background: transparent; color: var(--accent);
+    border: 2px solid var(--card-border); box-shadow: none;
+  }
 </style>
 </head>
 <body oncontextmenu="return false">
 <canvas id="game"></canvas>
 
 <div id="title-screen" class="overlay">
-  <h1>flappy<span class="dot">.</span>dot</h1>
-  <p>点那个点 · tap the dot · or press space</p>
+  <div class="floaties" aria-hidden="true">
+    <span style="left:12%;top:20%;font-size:26px;animation-delay:0s">♡</span>
+    <span style="left:82%;top:16%;font-size:20px;animation-delay:1.2s">✿</span>
+    <span style="left:20%;top:72%;font-size:22px;animation-delay:2.1s">✿</span>
+    <span style="left:76%;top:68%;font-size:28px;animation-delay:.6s">♡</span>
+    <span style="left:48%;top:10%;font-size:18px;animation-delay:3s">♡</span>
+    <span style="left:64%;top:84%;font-size:20px;animation-delay:1.8s">✿</span>
+  </div>
+  <h1>老雅快跳</h1>
+  <p>老雅，冲冲冲，千万别落网了呀！嘻嘻</p>
 </div>
 
 <div id="gameover-screen" class="overlay hidden">
   <div class="card">
-    <h2>GAME OVER</h2>
-    <div class="sub">游戏结束</div>
-    <div class="row"><span>得分 SCORE</span><b id="final-score">0</b></div>
+    <h2>雅婷坠机了</h2>
+    <div class="sub">再来一次叭~</div>
+    <div class="row"><span>逃脱次数</span><b id="final-score">0</b></div>
     <div class="row"><span>最佳 BEST</span><b id="best-score">0</b></div>
     <div class="btns">
       <button id="btn-retry">再来一次 · space</button>
@@ -77,39 +100,38 @@
    白天 / 黑夜两套主题，跟随手机系统深浅色自动切换。
    ============================================================ */
 const THEMES = {
-  day: {   // 白天：蓝色为主
-    bg: "#eaf3fd",        // 背景（浅蓝）
-    ink: "#1f3b63",       // 文字（深蓝墨色）
-    accent: "#2f80ed",    // 标题点 / 按钮（亮蓝）
-    birdColor: "#2f80ed", // 鸟
+  day: {   // 白天：蓝粉萌系
+    bg: "#e9f4ff", bg2: "#fdeef6", // 背景渐变（蓝 → 粉）
+    ink: "#4a3b6b",               // 文字（柔紫）
+    accent: "#f2669e",            // 强调 / 按钮（粉）
+    birdColor: "#ff7fae",         // 鸟（粉）
     eyeWhite: "#ffffff",
-    pupil: "#1f3b63",
-    wallColor: "#3b5f8f", // 墙（雾蓝）
-    trailColor: "rgba(47,128,237,.28)",
-    groundColor: "#c9dcf2",
-    cardBg: "#f7fbff",
-    cardBorder: "rgba(31,59,99,.14)",
-    btnBg: "#2f80ed",
+    pupil: "#4a3b6b",
+    wallColor: "#6f9fe0",         // 墙（雾蓝）
+    trailColor: "rgba(255,127,174,.30)",
+    groundColor: "#f6d9e8",
+    cardBg: "#fff9fc",
+    cardBorder: "rgba(242,102,158,.20)",
+    btnBg: "#f2669e",
     btnText: "#ffffff",
   },
-  night: { // 黑夜：深蓝
-    bg: "#0d1828",
-    ink: "#d7e6fa",
-    accent: "#5b9dff",
-    birdColor: "#5b9dff",
+  night: { // 黑夜：深蓝 + 粉
+    bg: "#1c1633", bg2: "#141024",
+    ink: "#f3ddf0",
+    accent: "#ff8fb3",
+    birdColor: "#ff8fb3",
     eyeWhite: "#ffffff",
-    pupil: "#0d1828",
-    wallColor: "#46648f",
-    trailColor: "rgba(91,157,255,.35)",
-    groundColor: "#16273f",
-    cardBg: "#132239",
-    cardBorder: "rgba(215,230,250,.14)",
-    btnBg: "#5b9dff",
-    btnText: "#0d1828",
+    pupil: "#1c1633",
+    wallColor: "#7d94d6",
+    trailColor: "rgba(255,143,179,.35)",
+    groundColor: "#2a2145",
+    cardBg: "#221b3d",
+    cardBorder: "rgba(243,221,240,.16)",
+    btnBg: "#ff8fb3",
+    btnText: "#ffffff",
   },
 };
 
-// 当前主题（默认白天，applyTheme 会按手机设置覆盖）
 let SKIN = THEMES.day;
 
 /** 跟随手机深浅色切换主题 */
@@ -118,6 +140,7 @@ function applyTheme() {
   SKIN = dark ? THEMES.night : THEMES.day;
   const root = document.documentElement.style;
   root.setProperty("--bg", SKIN.bg);
+  root.setProperty("--bg2", SKIN.bg2);
   root.setProperty("--ink", SKIN.ink);
   root.setProperty("--accent", SKIN.accent);
   root.setProperty("--ground", SKIN.groundColor);
@@ -138,13 +161,22 @@ const ASSETS = { birdImg: null, wallImg: null };
 function drawBird(ctx, x, y, r, vy) {
   if (birdImage) { ctx.drawImage(birdImage, x - r, y - r, r * 2, r * 2); return; }
   ctx.save();
+  // 腮红（萌系）
+  ctx.fillStyle = "rgba(242,102,158,.45)";
+  ctx.beginPath(); ctx.arc(x - r * 0.55, y + r * 0.25, r * 0.22, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + r * 0.75, y + r * 0.25, r * 0.22, 0, Math.PI * 2); ctx.fill();
+  // 身体
   ctx.fillStyle = SKIN.birdColor;
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  // 眼睛
   const lookY = vy < 0 ? -r * 0.28 : r * 0.1;
   ctx.fillStyle = SKIN.eyeWhite;
   ctx.beginPath(); ctx.arc(x + r * 0.25, y - r * 0.15 + lookY * 0.4, r * 0.42, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = SKIN.pupil;
   ctx.beginPath(); ctx.arc(x + r * 0.38, y - r * 0.2 + lookY * 0.5, r * 0.16, 0, Math.PI * 2); ctx.fill();
+  // 眼睛高光
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath(); ctx.arc(x + r * 0.43, y - r * 0.26 + lookY * 0.5, r * 0.06, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
@@ -153,9 +185,14 @@ function drawWall(ctx, x, y, w, h) {
   if (wallImage) { ctx.drawImage(wallImage, x, y, w, h); return; }
   ctx.save();
   ctx.fillStyle = SKIN.wallColor;
-  const r = Math.min(14, w / 2);
+  const r = Math.min(16, w / 2);
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
+  ctx.fill();
+  // 顶部小帽檐（萌系柱子）
+  ctx.fillStyle = "rgba(255,255,255,.25)";
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, 10, [16, 16, 0, 0]);
   ctx.fill();
   ctx.restore();
 }
@@ -248,7 +285,7 @@ function circleHitWall(cx, cy, r, wx, wy, ww, wh) {
 /* ---------- 主循环 ---------- */
 let last = performance.now();
 function loop(now) {
-  const dt = Math.min((now - last) / 16.667, 3); // 以 60fps 为基准的倍数
+  const dt = Math.min((now - last) / 16.667, 3);
   last = now;
   frame++;
 
@@ -284,8 +321,13 @@ function loop(now) {
 
 /* ---------- 渲染 ---------- */
 function render() {
-  ctx.fillStyle = SKIN.bg;
+  // 背景渐变（蓝 → 粉）
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, SKIN.bg);
+  g.addColorStop(1, SKIN.bg2);
+  ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
+
   const birdX = W * 0.32;
 
   if (state === "playing" || state === "dead") {
@@ -307,8 +349,8 @@ function render() {
 
   ctx.fillStyle = SKIN.groundColor;
   ctx.fillRect(0, H - GROUND_H, W, GROUND_H);
-  ctx.fillStyle = SKIN.ink;
-  ctx.globalAlpha = 0.25;
+  ctx.fillStyle = SKIN.accent;
+  ctx.globalAlpha = 0.5;
   ctx.fillRect(0, H - GROUND_H, W, 3);
   ctx.globalAlpha = 1;
 
