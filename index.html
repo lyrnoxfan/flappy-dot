@@ -27,11 +27,20 @@
   }
   .overlay.hidden { display: none; }
 
+  .title-head {
+    width: clamp(120px, 38vw, 190px); aspect-ratio: 1; border-radius: 50%;
+    margin-bottom: 10px; position: relative; z-index: 1;
+    box-shadow: 0 12px 32px rgba(242,102,158,.35);
+    animation: bob 3s ease-in-out infinite;
+  }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
   #title-screen h1 {
     font-size: clamp(60px, 16vw, 128px); font-weight: 700; letter-spacing: .04em;
     text-shadow: 0 3px 0 rgba(242,102,158,.18), 0 10px 30px rgba(242,102,158,.25);
+    position: relative; z-index: 1;
   }
-  #title-screen p { margin-top: 20px; font-size: clamp(16px, 4.5vw, 22px); opacity: .85; }
+  #title-screen p { margin-top: 20px; font-size: clamp(16px, 4.5vw, 22px); opacity: .85; position: relative; z-index: 1; }
 
   .floaties { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
   .floaties span {
@@ -76,6 +85,7 @@
     <span style="left:48%;top:10%;font-size:18px;animation-delay:3s">♡</span>
     <span style="left:64%;top:84%;font-size:20px;animation-delay:1.8s">✿</span>
   </div>
+  <img src="assets/head.png" class="title-head" alt="">
   <h1>老雅快跳</h1>
   <p>老雅，冲冲冲，千万别落网了呀！嘻嘻</p>
 </div>
@@ -101,15 +111,10 @@
    ============================================================ */
 const THEMES = {
   day: {   // 白天：蓝粉萌系
-    bg: "#e9f4ff", bg2: "#fdeef6", // 背景渐变（蓝 → 粉）
-    ink: "#4a3b6b",               // 文字（柔紫）
-    accent: "#f2669e",            // 强调 / 按钮（粉）
-    birdColor: "#ff7fae",         // 鸟（粉）
-    eyeWhite: "#ffffff",
-    pupil: "#4a3b6b",
-    wallColor: "#6f9fe0",         // 墙（雾蓝）
+    bg: "#e9f4ff", bg2: "#fdeef6",
+    ink: "#4a3b6b",
+    accent: "#f2669e",
     trailColor: "rgba(255,127,174,.30)",
-    groundColor: "#f6d9e8",
     cardBg: "#fff9fc",
     cardBorder: "rgba(242,102,158,.20)",
     btnBg: "#f2669e",
@@ -119,12 +124,7 @@ const THEMES = {
     bg: "#1c1633", bg2: "#141024",
     ink: "#f3ddf0",
     accent: "#ff8fb3",
-    birdColor: "#ff8fb3",
-    eyeWhite: "#ffffff",
-    pupil: "#1c1633",
-    wallColor: "#7d94d6",
     trailColor: "rgba(255,143,179,.35)",
-    groundColor: "#2a2145",
     cardBg: "#221b3d",
     cardBorder: "rgba(243,221,240,.16)",
     btnBg: "#ff8fb3",
@@ -143,7 +143,6 @@ function applyTheme() {
   root.setProperty("--bg2", SKIN.bg2);
   root.setProperty("--ink", SKIN.ink);
   root.setProperty("--accent", SKIN.accent);
-  root.setProperty("--ground", SKIN.groundColor);
   root.setProperty("--card-bg", SKIN.cardBg);
   root.setProperty("--card-border", SKIN.cardBorder);
   root.setProperty("--btn-bg", SKIN.btnBg);
@@ -153,48 +152,74 @@ function applyTheme() {
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
 applyTheme();
 
-/* ---------- 进阶换皮：图片素材 ---------- */
-// 把下面填成图片 URL（如 "bird.png"，放仓库根目录），就会用图片代替默认画法。null = 默认画法。
-const ASSETS = { birdImg: null, wallImg: null };
+/* ---------- 换皮图片素材（放 assets/ 目录） ---------- */
+const ASSETS = {
+  head: "assets/head.png",           // 主角：雅婷大头
+  handTop: "assets/hand-top.png",     // 上墙：往下抓的手
+  handBottom: "assets/hand-bottom.png", // 下墙：往上抓的手
+  grass: "assets/grass.png",          // 地面：草地
+};
 
-/** 画鸟：x, y 为中心，r 为半径。想换造型就重写这个函数。 */
+/** 画主角：大头图片；没加载出来时回退为粉色圆点 */
 function drawBird(ctx, x, y, r, vy) {
-  if (birdImage) { ctx.drawImage(birdImage, x - r, y - r, r * 2, r * 2); return; }
+  if (headImage) {
+    const d = HEAD_D;
+    ctx.drawImage(headImage, x - d / 2, y - d / 2, d, d);
+    return;
+  }
   ctx.save();
-  // 腮红（萌系）
-  ctx.fillStyle = "rgba(242,102,158,.45)";
-  ctx.beginPath(); ctx.arc(x - r * 0.55, y + r * 0.25, r * 0.22, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(x + r * 0.75, y + r * 0.25, r * 0.22, 0, Math.PI * 2); ctx.fill();
-  // 身体
-  ctx.fillStyle = SKIN.birdColor;
+  ctx.fillStyle = "#ff7fae";
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-  // 眼睛
-  const lookY = vy < 0 ? -r * 0.28 : r * 0.1;
-  ctx.fillStyle = SKIN.eyeWhite;
-  ctx.beginPath(); ctx.arc(x + r * 0.25, y - r * 0.15 + lookY * 0.4, r * 0.42, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = SKIN.pupil;
-  ctx.beginPath(); ctx.arc(x + r * 0.38, y - r * 0.2 + lookY * 0.5, r * 0.16, 0, Math.PI * 2); ctx.fill();
-  // 眼睛高光
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath(); ctx.arc(x + r * 0.43, y - r * 0.26 + lookY * 0.5, r * 0.06, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
 
-/** 画墙：单根柱子，x,y,w,h 为矩形。想换造型就重写这个函数。 */
-function drawWall(ctx, x, y, w, h) {
-  if (wallImage) { ctx.drawImage(wallImage, x, y, w, h); return; }
-  ctx.save();
-  ctx.fillStyle = SKIN.wallColor;
-  const r = Math.min(16, w / 2);
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.fill();
-  // 顶部小帽檐（萌系柱子）
-  ctx.fillStyle = "rgba(255,255,255,.25)";
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, 10, [16, 16, 0, 0]);
-  ctx.fill();
-  ctx.restore();
+/*
+ * 画墙（手）：手掌固定大小对准缝口，袖子部分拉伸填满剩余高度，
+ * 这样手掌不会被压扁拉长。
+ * HAND_FRAC = 手掌占图片高度的比例（上图从下往上量，下图从上往下量）
+ */
+const HAND_FRAC = 0.38;
+function drawWalls(w) {
+  drawHandWall(w, true);   // 上：往下抓
+  drawHandWall(w, false);  // 下：往上抓
+}
+function drawHandWall(w, isTop) {
+  const img = isTop ? handTopImage : handBottomImage;
+  if (!img) { // 回退：圆角柱
+    ctx.save();
+    ctx.fillStyle = "#6f9fe0";
+    ctx.beginPath();
+    if (isTop) { ctx.roundRect(w.x, -40, WALL_W, w.gapY + 40, 14); }
+    else { ctx.roundRect(w.x, w.gapY + w.gap, WALL_W, H, 14); }
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const handH = WALL_W * (HAND_FRAC * ih) / iw; // 手掌绘制高度（等比，不拉伸）
+  if (isTop) {
+    const gapEdge = w.gapY;
+    // 手掌：底部对齐缝口
+    ctx.drawImage(img, 0, ih * (1 - HAND_FRAC), iw, ih * HAND_FRAC,
+                  w.x, gapEdge - handH, WALL_W, handH);
+    // 袖子：从屏幕顶拉伸到手掌顶部
+    const sTop = -40, sBottom = gapEdge - handH;
+    if (sBottom > sTop) {
+      ctx.drawImage(img, 0, 0, iw, ih * (1 - HAND_FRAC),
+                    w.x, sTop, WALL_W, sBottom - sTop);
+    }
+  } else {
+    const gapEdge = w.gapY + w.gap;
+    // 手掌：顶部对齐缝口
+    ctx.drawImage(img, 0, 0, iw, ih * HAND_FRAC,
+                  w.x, gapEdge, WALL_W, handH);
+    // 袖子：从手掌底部拉伸到屏幕底
+    const sTop = gapEdge + handH, sBottom = H;
+    if (sBottom > sTop) {
+      ctx.drawImage(img, 0, ih * HAND_FRAC, iw, ih * (1 - HAND_FRAC),
+                    w.x, sTop, WALL_W, sBottom - sTop);
+    }
+  }
 }
 /* ======================= 换皮区结束 ======================= */
 
@@ -215,20 +240,23 @@ window.addEventListener("resize", resize);
 window.addEventListener("orientationchange", () => setTimeout(resize, 100));
 resize();
 
-/* ---------- 可选图片素材 ---------- */
-let birdImage = null, wallImage = null;
+/* ---------- 图片素材加载 ---------- */
+let headImage = null, handTopImage = null, handBottomImage = null, grassImage = null;
 function loadImg(url, cb) {
   if (!url) return;
   const img = new Image();
   img.onload = () => cb(img);
   img.src = url;
 }
-loadImg(ASSETS.birdImg, img => birdImage = img);
-loadImg(ASSETS.wallImg, img => wallImage = img);
+loadImg(ASSETS.head, img => headImage = img);
+loadImg(ASSETS.handTop, img => handTopImage = img);
+loadImg(ASSETS.handBottom, img => handBottomImage = img);
+loadImg(ASSETS.grass, img => grassImage = img);
 
 /* ---------- 游戏状态 ---------- */
 const GROUND_H = 64;
-const BIRD_R = 16;
+const BIRD_R = 24;      // 碰撞半径（比视觉大头小一点，手感更宽容）
+const HEAD_D = 84;      // 大头绘制直径
 const GRAVITY = 0.45;
 const FLAP_V = -7.8;
 const MAX_FALL = 11;
@@ -240,7 +268,7 @@ let birdY, birdV, walls, score, best, trail, frame;
 
 best = parseInt(localStorage.getItem("flappy-dot-best") || "0", 10);
 
-function gapSize() { return Math.max(150, H * 0.26); }
+function gapSize() { return Math.max(170, H * 0.28); } // 大头需要稍宽的缝
 function spacing()  { return Math.max(250, W * 0.62); }
 
 function reset() {
@@ -251,7 +279,7 @@ function reset() {
 
 function spawnWall(x) {
   const gap = gapSize();
-  const margin = 90;
+  const margin = 100;
   const gapY = margin + Math.random() * (H - GROUND_H - margin * 2 - gap);
   walls.push({ x, gapY, gap, scored: false });
 }
@@ -321,7 +349,6 @@ function loop(now) {
 
 /* ---------- 渲染 ---------- */
 function render() {
-  // 背景渐变（蓝 → 粉）
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, SKIN.bg);
   g.addColorStop(1, SKIN.bg2);
@@ -342,20 +369,22 @@ function render() {
     ctx.globalAlpha = 1;
   }
 
-  for (const w of walls) {
-    drawWall(ctx, w.x, -40, WALL_W, w.gapY + 40);
-    drawWall(ctx, w.x, w.gapY + w.gap, WALL_W, H);
-  }
+  for (const w of walls) drawWalls(w);
 
-  ctx.fillStyle = SKIN.groundColor;
-  ctx.fillRect(0, H - GROUND_H, W, GROUND_H);
+  // 地面：草地
+  if (grassImage) {
+    ctx.drawImage(grassImage, 0, H - GROUND_H, W, GROUND_H);
+  } else {
+    ctx.fillStyle = "#f6d9e8";
+    ctx.fillRect(0, H - GROUND_H, W, GROUND_H);
+  }
   ctx.fillStyle = SKIN.accent;
   ctx.globalAlpha = 0.5;
   ctx.fillRect(0, H - GROUND_H, W, 3);
   ctx.globalAlpha = 1;
 
   if (state !== "title") {
-    const tilt = Math.max(-0.4, Math.min(0.5, birdV * 0.06));
+    const tilt = Math.max(-0.35, Math.min(0.45, birdV * 0.05));
     ctx.save();
     ctx.translate(birdX, birdY); ctx.rotate(tilt); ctx.translate(-birdX, -birdY);
     drawBird(ctx, birdX, birdY, BIRD_R, birdV);
