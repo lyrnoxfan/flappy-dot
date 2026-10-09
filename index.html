@@ -33,6 +33,13 @@
     box-shadow: 0 12px 32px rgba(242,102,158,.35);
     animation: bob 3s ease-in-out infinite;
   }
+  .chase { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; position: relative; z-index: 1; }
+  .chase .title-head { margin-bottom: 0; }
+  .title-phone {
+    width: clamp(64px, 19vw, 104px);
+    animation: bob 3s ease-in-out infinite; animation-delay: .4s;
+    filter: drop-shadow(0 10px 20px rgba(111,159,224,.45));
+  }
   @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 
   #title-screen h1 {
@@ -85,7 +92,10 @@
     <span style="left:48%;top:10%;font-size:18px;animation-delay:3s">♡</span>
     <span style="left:64%;top:84%;font-size:20px;animation-delay:1.8s">✿</span>
   </div>
-  <img src="assets/head.png?v=2" class="title-head" alt="">
+  <div class="chase">
+    <img src="assets/head.png?v=2" class="title-head" alt="">
+    <img src="assets/phone.png?v=1" class="title-phone" alt="">
+  </div>
   <h1>老雅快跳</h1>
   <p>老雅，冲冲冲，千万别落网了呀！嘻嘻</p>
 </div>
@@ -154,24 +164,44 @@ applyTheme();
 
 /* ---------- 换皮图片素材（放 assets/ 目录） ---------- */
 const ASSETS = {
-  head: "assets/head.png?v=2",           // 主角：雅婷大头
+  head: "assets/head.png?v=2",           // 主角：雅婷大头（追在后面）
+  phone: "assets/phone.png?v=1",         // 前面飞的手机（被追的那个）
   handTop: "assets/hand-top.png?v=2",     // 上墙：往下抓的手
   handBottom: "assets/hand-bottom.png?v=2", // 下墙：往上抓的手
   grass: "assets/grass.png?v=2",          // 地面：草地
   flap: "assets/flap.mp3?v=2",            // 跳跃音效：哒哒哒
 };
 
-/** 画主角：大头图片；没加载出来时回退为粉色圆点 */
-function drawBird(ctx, x, y, r, vy) {
+/* 手机相对大头的偏移与碰撞半径 */
+const PHONE_DX = 64;   // 手机在前面飞的水平距离
+const PHONE_R = 20;    // 手机碰撞半径
+const phoneBob = () => Math.sin(frame * 0.18) * 5; // 手机上下浮动，显得会动
+
+/** 画主角：手机在前面飞，大头在后面追；没加载出来时回退为色块 */
+function drawChaser(ctx, x, y, r, vy) {
+  // 大头（追的人）
   if (headImage) {
     const d = HEAD_D;
     ctx.drawImage(headImage, x - d / 2, y - d / 2, d, d);
-    return;
+  } else {
+    ctx.fillStyle = "#ff7fae";
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.save();
-  ctx.fillStyle = "#ff7fae";
-  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  // 手机（被追的，会上下浮动）
+  const px = x + PHONE_DX, py = y + phoneBob();
+  if (phoneImage) {
+    const pw = 58, ph = pw * phoneImage.naturalHeight / phoneImage.naturalWidth;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(-0.08 + Math.sin(frame * 0.18) * 0.04);
+    ctx.drawImage(phoneImage, -pw / 2, -ph / 2, pw, ph);
+    ctx.restore();
+  } else {
+    ctx.save();
+    ctx.fillStyle = "#6f9fe0";
+    ctx.beginPath(); ctx.roundRect(px - 20, py - 30, 40, 60, 8); ctx.fill();
+    ctx.restore();
+  }
 }
 
 /*
@@ -244,7 +274,7 @@ window.addEventListener("orientationchange", () => setTimeout(resize, 100));
 resize();
 
 /* ---------- 图片素材加载 ---------- */
-let headImage = null, handTopImage = null, handBottomImage = null, grassImage = null;
+let headImage = null, phoneImage = null, handTopImage = null, handBottomImage = null, grassImage = null;
 function loadImg(url, cb) {
   if (!url) return;
   const img = new Image();
@@ -252,6 +282,7 @@ function loadImg(url, cb) {
   img.src = url;
 }
 loadImg(ASSETS.head, img => headImage = img);
+loadImg(ASSETS.phone, img => phoneImage = img);
 loadImg(ASSETS.handTop, img => handTopImage = img);
 loadImg(ASSETS.handBottom, img => handBottomImage = img);
 loadImg(ASSETS.grass, img => grassImage = img);
@@ -436,17 +467,23 @@ function loop(now) {
     if (walls.length && walls[0].x < -WALL_W - 20) walls.shift();
     if (!walls.length || walls[walls.length - 1].x < W - sp) spawnWall(W + 40);
 
+    // 手机在大头前面飞，两个圈都要判碰撞
+    const phoneX = birdX + PHONE_DX, phoneY = birdY + phoneBob();
     for (const w of walls) {
       if (!w.scored && w.x + WALL_W < birdX - BIRD_R) { w.scored = true; score++; }
       const topH = w.gapY, botY = w.gapY + w.gap;
-      if (circleHitWall(birdX, birdY, BIRD_R - 2, w.x, -40, WALL_W, topH + 40) ||
-          circleHitWall(birdX, birdY, BIRD_R - 2, w.x, botY, WALL_W, H)) {
+      const hit = (cx, cy, r) =>
+        circleHitWall(cx, cy, r - 2, w.x, -40, WALL_W, topH + 40) ||
+        circleHitWall(cx, cy, r - 2, w.x, botY, WALL_W, H);
+      if (hit(birdX, birdY, BIRD_R) || hit(phoneX, phoneY, PHONE_R)) {
         die(); break;
       }
     }
 
     if (birdY < BIRD_R) { birdY = BIRD_R; birdV = 0; }
-    if (birdY + BIRD_R >= H - GROUND_H) { birdY = H - GROUND_H - BIRD_R; die(); }
+    if (birdY + BIRD_R >= H - GROUND_H || phoneY + PHONE_R >= H - GROUND_H) {
+      birdY = H - GROUND_H - BIRD_R; die();
+    }
   }
 
   render();
@@ -495,7 +532,7 @@ function render() {
     const tilt = Math.max(-0.35, Math.min(0.45, birdV * 0.05));
     ctx.save();
     ctx.translate(birdX, birdY); ctx.rotate(tilt); ctx.translate(-birdX, -birdY);
-    drawBird(ctx, birdX, birdY, BIRD_R, birdV);
+    drawChaser(ctx, birdX, birdY, BIRD_R, birdV);
     ctx.restore();
   }
 
