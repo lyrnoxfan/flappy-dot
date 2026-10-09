@@ -286,7 +286,11 @@ function spawnWall(x) {
 
 function flap() {
   if (state === "title") { startGame(); return; }
-  if (state === "playing") { birdV = FLAP_V; }
+  if (state === "playing") { birdV = FLAP_V; return; }
+  // 结算卡已弹出时，空格/点击任意处也能重开（与按钮文案一致）
+  if (state === "dead" && !document.getElementById("gameover-screen").classList.contains("hidden")) {
+    startGame();
+  }
 }
 
 function startGame() {
