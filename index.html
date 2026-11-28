@@ -426,7 +426,11 @@ const WALL_W = 74;
 let state = "title";   // title | playing | dead
 let birdY, birdV, walls, score, best, trail, frame;
 
-best = parseInt(localStorage.getItem("flappy-dot-best") || "0", 10);
+best = 0;
+try {
+  const storedBest = parseInt(localStorage.getItem("flappy-dot-best") || "0", 10);
+  best = Number.isNaN(storedBest) ? 0 : storedBest;
+} catch (e) { best = 0; /* 存储不可用（隐私模式/禁用）时回退为 0，避免整段脚本中断 */ }
 
 function gapSize() { return Math.max(170, H * 0.28); } // 大头需要稍宽的缝
 function spacing()  { return Math.max(250, W * 0.62); }
@@ -462,8 +466,12 @@ function startGame() {
 }
 
 function die() {
+  if (state === "dead") return; // 同一帧内撞墙与落地可能同时触发，重复结算会挂多份定时器
   state = "dead";
-  if (score > best) { best = score; localStorage.setItem("flappy-dot-best", String(best)); }
+  if (score > best) {
+    best = score;
+    try { localStorage.setItem("flappy-dot-best", String(best)); } catch (e) { /* 存储不可用时忽略，不能因此卡住结算 UI */ }
+  }
   document.getElementById("final-score").textContent = score;
   document.getElementById("best-score").textContent = best;
   setTimeout(() => document.getElementById("gameover-screen").classList.remove("hidden"), 350);
